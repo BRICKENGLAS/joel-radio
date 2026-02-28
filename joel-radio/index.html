@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Joel Radio Live</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body {
+    background: linear-gradient(180deg,#111,#000);
+    color:white;
+    font-family:sans-serif;
+    text-align:center;
+    padding-top:80px;
+}
+
+h1 {
+    font-size: 3em;
+    margin-bottom:10px;
+    text-shadow: 0 0 10px #00bfff;
+}
+
+.live {
+    color:red;
+    font-weight:bold;
+    font-size: 1.5em;
+}
+
+.equalizer {
+    display:none;
+    margin:20px auto;
+    height:50px;
+}
+
+.bar {
+    display:inline-block;
+    width:6px;
+    margin:2px;
+    background:#00bfff;
+    animation:sound 1s infinite;
+}
+
+@keyframes sound {
+    0%,100%{height:10px;}
+    50%{height:40px;}
+}
+
+#adminPanel {
+    display:none;
+    margin-top:20px;
+}
+
+button {
+    padding:8px 15px;
+    margin:5px;
+    cursor:pointer;
+    border:none;
+    border-radius:5px;
+    background:#2196F3;
+    color:white;
+    transition:0.2s;
+}
+button:hover { background:#00bfff; }
+
+#loginModal {
+    display:none;
+    position:fixed;
+    top:0;left:0;width:100%;height:100%;
+    background: rgba(0,0,0,0.8);
+    justify-content:center;
+    align-items:center;
+}
+#loginBox {
+    background:#111;
+    padding:20px;
+    border-radius:10px;
+}
+#loginBox input {
+    padding:8px;
+    margin:5px 0;
+    width:200px;
+    border-radius:5px;
+    border:none;
+}
+#loginBox button {
+    width:100%;
+}
+</style>
+</head>
+
+<body>
+
+<h1>JOEL RADIO</h1>
+<div id="status">Cargando...</div>
+
+<div class="equalizer" id="eq">
+    <div class="bar" style="animation-duration:0.8s;"></div>
+    <div class="bar" style="animation-duration:1.2s;"></div>
+    <div class="bar" style="animation-duration:1s;"></div>
+    <div class="bar" style="animation-duration:0.9s;"></div>
+    <div class="bar" style="animation-duration:1.3s;"></div>
+</div>
+
+<p>Oyentes: <span id="listeners">0</span></p>
+
+<button id="loginBtn">Login Admin</button>
+
+<div id="adminPanel">
+    <button onclick="goLive()">Iniciar emisión</button>
+    <button onclick="stopLive()">Finalizar emisión</button>
+    <button onclick="logout()">Cerrar sesión</button>
+</div>
+
+<audio id="player" controls style="display:none;">
+    <source src="URL_DE_TU_STREAM" type="audio/mpeg">
+    Tu navegador no soporta audio.
+</audio>
+
+<!-- Modal login -->
+<div id="loginModal">
+    <div id="loginBox">
+        <h3>Admin Login</h3>
+        <input type="email" id="loginEmail" placeholder="Correo">
+        <input type="password" id="loginPassword" placeholder="Contraseña">
+        <button onclick="submitLogin()">Entrar</button>
+        <button onclick="closeLogin()">Cancelar</button>
+    </div>
+</div>
+
+<script>
+// Supabase
+const supabaseClient = supabase.createClient(
+'https://hxvmizyjqbalafvgjnea.supabase.co',
+'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh4dm1penlqcWJhbGFmdmdqbmVhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIyNzg4NDAsImV4cCI6MjA4Nzg1NDg0MH0.6q2-ohu-BwSv7nns4g1Uz4eNetDpDMktodJz2Cdf29U'
+);
+
+const loginBtn = document.getElementById("loginBtn");
+const adminPanel = document.getElementById("adminPanel");
+const loginModal = document.getElementById("loginModal");
+
+loginBtn.onclick = ()=>{ loginModal.style.display="flex"; }
+function closeLogin(){ loginModal.style.display="none"; }
+
+async function submitLogin(){
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+
+    const { error } = await supabaseClient.auth.signInWithPassword({ email,password });
+    if(error){ alert("Usuario o contraseña incorrectos"); return; }
+
+    loginModal.style.display="none";
+    checkAuth();
+}
+
+async function checkAuth(){
+    const { data } = await supabaseClient.auth.getSession();
+    if(data.session){
+        adminPanel.style.display = "block";
+        loginBtn.style.display = "none";
+    }else{
+        adminPanel.style.display = "none";
+        loginBtn.style.display = "inline-block";
+    }
+}
+
+async function logout(){
+    await supabaseClient.auth.signOut();
+    checkAuth();
+}
+
+// Live control
+async function goLive(){
+    await supabaseClient.from('radio_status').update({live:true}).eq('id',1);
+}
+async function stopLive(){
+    await supabaseClient.from('radio_status').update({live:false}).eq('id',1);
+}
+
+// Status & listeners
+async function checkStatus(){
+    const { data } = await supabaseClient.from('radio_status').select('*').eq('id',1).single();
+    if(!data) return;
+
+    document.getElementById("listeners").innerText = data.listeners;
+    if(data.live){
+        document.getElementById("status").innerHTML='<span class="live">🔴 EN DIRECTO</span>';
+        document.getElementById("eq").style.display="block";
+        document.getElementById("player").style.display="block";
+    }else{
+        document.getElementById("status").innerText="No está en directo";
+        document.getElementById("eq").style.display="none";
+        document.getElementById("player").style.display="none";
+    }
+}
+
+checkAuth();
+checkStatus();
+setInterval(checkStatus,5000);
+
+</script>
+</body>
+</html>
